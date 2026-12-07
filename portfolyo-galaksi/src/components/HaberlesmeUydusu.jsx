@@ -1,15 +1,15 @@
 // src/components/HaberlesmeUydusu.jsx
 "use client";
 
-import React, { useRef, useState, memo } from 'react';
+import React, { useRef, useState, useMemo, memo } from 'react';
 import { useGLTF, Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 
 const HaberlesmeUydusu = ({ uyduData, onClick }) => {
   const { scene } = useGLTF('/models/haberlesme-uydusu.glb');
-  const clonedScene = scene.clone();
+  const clonedScene = useMemo(() => scene.clone(), [scene]);
   const uyduRef = useRef();
-  const [hovered, setHovered] = useState(false);
+  const [hovered, setHover] = useState(false);
 
   useFrame(({ clock }) => {
     if (uyduRef.current) {
@@ -18,7 +18,7 @@ const HaberlesmeUydusu = ({ uyduData, onClick }) => {
       const z = uyduData.orbitRadius * Math.cos(angle);
       const y = Math.cos(angle * 2) * 0.3;
       uyduRef.current.position.set(x, y, z);
-      uyduRef.current.rotation.y += 0.005; // Kendi etrafında yavaşça dönsün
+      uyduRef.current.rotation.y += 0.005;
     }
   });
 
@@ -29,23 +29,35 @@ const HaberlesmeUydusu = ({ uyduData, onClick }) => {
         event.stopPropagation();
         onClick(uyduData);
       }}
-      onPointerOver={(e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { setHovered(false); document.body.style.cursor = 'default'; }}
+      onPointerOver={(e) => { e.stopPropagation(); setHover(true); document.body.style.cursor = 'pointer'; }}
+      onPointerOut={() => { setHover(false); document.body.style.cursor = 'default'; }}
     >
       <primitive
         object={clonedScene}
         scale={0.20}
         frustumCulled={true}
       />
-      
-      {/* Hover İsim Etiketi */}
+
       {hovered && (
-        <Html position={[0, 1.5, 0]} center style={{ pointerEvents: 'none', transition: 'opacity 0.2s', zIndex: 50 }}>
+        <Html position={[0, 1.5, 0]} center style={{ pointerEvents: 'none', zIndex: 50 }}>
           <div style={{
-            background: 'rgba(15, 23, 42, 0.8)', padding: '4px 12px',
-            borderRadius: '16px', border: '1px solid #38bdf8', color: '#38bdf8',
-            whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 'bold', backdropFilter: 'blur(4px)'
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'rgba(6, 10, 22, 0.85)',
+            padding: '5px 12px',
+            borderRadius: '999px',
+            border: '1px solid rgba(56, 189, 248, 0.35)',
+            color: '#f8fafc',
+            whiteSpace: 'nowrap',
+            fontSize: '11px',
+            fontFamily: 'var(--font-mono), monospace',
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
           }}>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#38bdf8' }} />
             {uyduData.name}
           </div>
         </Html>
@@ -53,7 +65,5 @@ const HaberlesmeUydusu = ({ uyduData, onClick }) => {
     </group>
   );
 };
-
-useGLTF.preload('/models/haberlesme-uydusu.glb');
 
 export default memo(HaberlesmeUydusu);

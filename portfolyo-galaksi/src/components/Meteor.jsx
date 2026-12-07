@@ -1,15 +1,15 @@
 "use client";
 
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, memo } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
 
 const Meteor = () => {
   const meshRef = useRef();
-  const [position, setPosition] = useState(() => [
+  const [position] = useState(() => [
     (Math.random() - 0.5) * 100,
     30 + Math.random() * 20,
-    (Math.random() - 0.5) * 100
+    (Math.random() - 0.5) * 100,
   ]);
   const [velocity] = useState(() => new THREE.Vector3(
     -0.5 - Math.random() * 1,
@@ -36,14 +36,15 @@ const Meteor = () => {
 
   return (
     <mesh ref={meshRef} position={position} rotation={rotation}>
-      <sphereGeometry args={[0.1, 8, 8]} />
-      <meshBasicMaterial color="#ffffff" />
-      <mesh position={[0, 1, 0]}>
-        <coneGeometry args={[0.1, 2.5, 8]} />
-        <meshBasicMaterial color="#5eead4" transparent opacity={0.6} />
-      </mesh>
+      <cylinderGeometry args={[0.015, 0.002, 3.2, 6]} />
+      <meshBasicMaterial
+        color="#bae6fd"
+        transparent
+        opacity={0.65}
+        blending={THREE.AdditiveBlending}
+      />
     </mesh>
   );
 };
 
-export default Meteor;
+export default memo(Meteor);

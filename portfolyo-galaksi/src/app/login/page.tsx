@@ -1,98 +1,114 @@
 // src/app/login/page.tsx
 "use client";
 
-import { useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { signInWithEmailAndPassword } from "firebase/auth";
-import { auth } from '../../lib/firebase';
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { onAuthStateChanged, signInWithEmailAndPassword } from "firebase/auth";
+import { auth } from "../../lib/firebase";
 
 const LoginPage = () => {
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [error, setError] = useState('');
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [error, setError] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (user) => {
+      if (user) {
+        router.replace("/admin/add-post");
+      }
+    });
+    return () => unsubscribe();
+  }, [router]);
 
   const handleLogin = async (event: React.FormEvent) => {
     event.preventDefault();
-    setError('');
+    setError("");
+    setSubmitting(true);
 
     try {
       await signInWithEmailAndPassword(auth, email, password);
-      alert('Giriş başarılı! Admin paneline yönlendiriliyorsun.');
-      router.push('/admin/add-post');
+      router.replace("/admin/add-post");
     } catch (e) {
       console.error("Giriş hatası:", e);
-      setError('E-posta veya şifre yanlış. Lütfen tekrar deneyin.');
+      setError("E-posta veya şifre yanlış. Lütfen tekrar deneyin.");
+    } finally {
+      setSubmitting(false);
     }
   };
-  
-  const inputStyle = {
-    width: '100%',
-    padding: '10px',
-    backgroundColor: '#1f2937',
-    border: '1px solid #4b5563',
-    borderRadius: '5px',
-    color: 'white',
-    marginBottom: '1rem',
-  };
-  
-  const labelStyle = {
-    marginBottom: '0.5rem',
-    display: 'block',
-    color: '#d1d5db',
-  };
+
+  const inputClassName =
+    "w-full rounded-xl border border-white/10 bg-slate-900/70 px-4 py-3 text-sm text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-cyan-400/60 focus:ring-2 focus:ring-cyan-400/15";
+  const labelClassName =
+    "mb-2 block font-mono text-[11px] uppercase tracking-[0.18em] text-slate-400";
 
   return (
-    <div style={{ 
-      backgroundColor: 'black', 
-      minHeight: '100vh', 
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      padding: '2rem',
-      color: 'white', 
-      fontFamily: 'sans-serif' 
-    }}>
-      <div style={{ maxWidth: '500px', width: '100%' }}>
-        <h1 style={{ fontSize: '2.5rem', marginBottom: '2rem', textAlign: 'center' }}>Admin Girişi</h1>
-        <form onSubmit={handleLogin}>
+    <div className="min-h-screen bg-[#03060f] text-slate-100 flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-3xl border border-white/10 bg-slate-950/75 p-8 backdrop-blur-2xl shadow-[0_24px_80px_rgba(0,0,0,0.7)]">
+        <div className="mb-6 flex items-center justify-between">
+          <span className="font-mono text-[11px] uppercase tracking-[0.22em] text-cyan-400">
+            KAPTAN KÖŞKÜ // AUTH
+          </span>
+          <Link
+            href="/"
+            className="font-mono text-[11px] uppercase tracking-[0.14em] text-slate-400 transition hover:text-cyan-300"
+          >
+            ← Galaksiye Dön
+          </Link>
+        </div>
+
+        <h1 className="mb-2 font-display text-3xl font-bold tracking-tight text-white">
+          Admin Girişi
+        </h1>
+        <p className="mb-7 text-sm text-slate-400">
+          Seyir defterine yeni yazı eklemek için yönetici hesabınızla doğrulama yapın.
+        </p>
+
+        <form onSubmit={handleLogin} className="space-y-5">
           <div>
-            <label style={labelStyle} htmlFor="email">E-posta</label>
+            <label className={labelClassName} htmlFor="email">
+              E-posta
+            </label>
             <input
-              style={inputStyle}
+              className={inputClassName}
               id="email"
               type="email"
+              placeholder="admin@domain.com"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               required
             />
           </div>
+
           <div>
-            <label style={labelStyle} htmlFor="password">Şifre</label>
+            <label className={labelClassName} htmlFor="password">
+              Şifre
+            </label>
             <input
-              style={inputStyle}
+              className={inputClassName}
               id="password"
               type="password"
+              placeholder="••••••••"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               required
             />
           </div>
-          {error && <p style={{ color: '#f87171', marginBottom: '1rem' }}>{error}</p>}
-          <button 
+
+          {error && (
+            <div className="rounded-xl border border-rose-400/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-200">
+              {error}
+            </div>
+          )}
+
+          <button
             type="submit"
-            style={{
-              padding: '12px 24px',
-              backgroundColor: '#2563eb',
-              color: 'white',
-              border: 'none',
-              borderRadius: '5px',
-              cursor: 'pointer',
-              fontSize: '1rem',
-              width: '100%'
-            }}
+            disabled={submitting}
+            className="w-full rounded-xl border border-cyan-400/30 bg-gradient-to-r from-cyan-500/90 to-indigo-500/90 px-6 py-3.5 font-mono text-xs font-semibold uppercase tracking-[0.18em] text-slate-950 transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Giriş Yap
+            {submitting ? "DOĞRULANIYOR..." : "GİRİŞ YAP"}
           </button>
         </form>
       </div>

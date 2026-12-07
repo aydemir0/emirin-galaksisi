@@ -1,68 +1,82 @@
 // src/components/UzayGemisi.jsx
 "use client";
 
-import React, { useRef, useState, memo } from 'react';
+import React, { useRef, useState, useMemo, useEffect, memo } from 'react';
 import { useGLTF, Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 
-// Animasyon ayarlarını buradan kolayca değiştirebiliriz
-const ORBIT_RADIUS_X = 12; // Yörüngenin genişliği
-const ORBIT_RADIUS_Z = 12; // Yörüngenin derinliği (X ile aynı olursa daire olur)
-const ORBIT_SPEED = 0.08;  // Geminin yörüngedeki hızı
-const TILT_AMPLITUDE = 1.5; // Yörüngenin dikey eğim miktarı
+const ORBIT_RADIUS_X = 12;
+const ORBIT_RADIUS_Z = 12;
+const ORBIT_SPEED = 0.08;
+const TILT_AMPLITUDE = 1.5;
+
+const Laser = memo(({ pos, rot }) => {
+  const meshRef = useRef();
+  useFrame((_, delta) => {
+    if (meshRef.current) {
+      meshRef.current.translateZ(delta * 45);
+    }
+  });
+  return (
+    <mesh ref={meshRef} position={pos} rotation={rot}>
+      <cylinderGeometry args={[0.035, 0.035, 2.8, 8]} />
+      <meshBasicMaterial color="#38bdf8" />
+    </mesh>
+  );
+});
 
 const UzayGemisi = (props) => {
   const { scene } = useGLTF('/models/uzay-gemisi.glb');
-  const clonedScene = scene.clone();
+  const clonedScene = useMemo(() => scene.clone(), [scene]);
   const gemiRef = useRef();
   const [hovered, setHovered] = useState(false);
   const [pilotMode, setPilotMode] = useState(false);
   const keys = useRef({ w: false, a: false, s: false, d: false, shift: false });
   const [lasers, setLasers] = useState([]);
 
-  // Lazer Sınıfı
-  const Laser = memo(({ pos, rot }) => {
-    const meshRef = useRef();
-    useFrame(() => {
-      if (meshRef.current) {
-        meshRef.current.translateZ(2.5); // Lazer hızı (çok hızlı)
-      }
-    });
-    return (
-      <mesh ref={meshRef} position={pos} rotation={rot}>
-        <cylinderGeometry args={[0.05, 0.05, 3, 8]} />
-        <meshBasicMaterial color="#10b981" />
-      </mesh>
-    );
-  });
-
-  // WASD Kontrolleri
-  React.useEffect(() => {
+  useEffect(() => {
     const handleKeyDown = (e) => {
+      const targetTag = e.target?.tagName;
+      if (targetTag === 'INPUT' || targetTag === 'TEXTAREA') return;
+
       const key = e.key.toLowerCase();
-      if (keys.current.hasOwnProperty(key)) keys.current[key] = true;
-      if (key === 'p') setPilotMode(p => !p); // Pilot modunu aç/kapat
+      if (Object.prototype.hasOwnProperty.call(keys.current, key)) {
+        keys.current[key] = true;
+      }
+      if (key === 'p') setPilotMode((p) => !p);
       if (key === ' ' && pilotMode && gemiRef.current) {
-        // Ateş Etme (Boşluk Tuşu)
-        setLasers(prev => [
-          ...prev, 
-          { 
-            id: Date.now(), 
-            pos: [gemiRef.current.position.x, gemiRef.current.position.y, gemiRef.current.position.z],
-            rot: [gemiRef.current.rotation.x, gemiRef.current.rotation.y, gemiRef.current.rotation.z] 
-          }
+        e.preventDefault();
+        const laserId = `${Date.now()}-${Math.random()}`;
+        setLasers((prev) => [
+          ...prev,
+          {
+            id: laserId,
+            pos: [
+              gemiRef.current.position.x,
+              gemiRef.current.position.y,
+              gemiRef.current.position.z,
+            ],
+            rot: [
+              gemiRef.current.rotation.x,
+              gemiRef.current.rotation.y,
+              gemiRef.current.rotation.z,
+            ],
+          },
         ]);
-        
-        // 3 Saniye sonra mermiyi bellekten sil (performans için)
+
         setTimeout(() => {
-          setLasers(prev => prev.slice(1));
-        }, 3000);
+          setLasers((prev) => prev.filter((item) => item.id !== laserId));
+        }, 2500);
       }
     };
+
     const handleKeyUp = (e) => {
       const key = e.key.toLowerCase();
-      if (keys.current.hasOwnProperty(key)) keys.current[key] = false;
+      if (Object.prototype.hasOwnProperty.call(keys.current, key)) {
+        keys.current[key] = false;
+      }
     };
+
     window.addEventListener('keydown', handleKeyDown);
     window.addEventListener('keyup', handleKeyUp);
     return () => {
@@ -75,10 +89,9 @@ const UzayGemisi = (props) => {
     const elapsedTime = clock.getElapsedTime();
     if (gemiRef.current) {
       if (!pilotMode) {
-        // OTOMATİK PİLOT (Yörünge Modu)
         const angle = elapsedTime * ORBIT_SPEED;
         const x = Math.sin(angle) * ORBIT_RADIUS_X;
-        const y = Math.sin(angle) * TILT_AMPLITUDE; 
+        const y = Math.sin(angle) * TILT_AMPLITUDE;
         const z = Math.cos(angle) * ORBIT_RADIUS_Z;
         gemiRef.current.position.set(x, y, z);
 
@@ -88,69 +101,103 @@ const UzayGemisi = (props) => {
         const nextZ = Math.cos(nextAngle) * ORBIT_RADIUS_Z;
         gemiRef.current.lookAt(nextX, nextY, nextZ);
       } else {
-        // MANUEL PİLOT MODU (WASD)
         const isBoosting = keys.current.shift;
-        const speed = isBoosting ? 0.8 : 0.2;
-        
-        if (keys.current.w) gemiRef.current.translateZ(speed); // Gemi ters dönük olduğu için +Z ileri
+        const speed = isBoosting ? 0.75 : 0.22;
+
+        if (keys.current.w) gemiRef.current.translateZ(speed);
         if (keys.current.s) gemiRef.current.translateZ(-speed);
-        if (keys.current.a) gemiRef.current.rotation.y += 0.05; // Sola dön
-        if (keys.current.d) gemiRef.current.rotation.y -= 0.05; // Sağa dön
+        if (keys.current.a) gemiRef.current.rotation.y += 0.05;
+        if (keys.current.d) gemiRef.current.rotation.y -= 0.05;
       }
     }
   });
 
   return (
     <>
-    <group 
-      ref={gemiRef} 
-      {...props}
-      onClick={(e) => { e.stopPropagation(); setPilotMode(p => !p); }}
-      onPointerOver={(e) => { e.stopPropagation(); setHovered(true); document.body.style.cursor = 'pointer'; }}
-      onPointerOut={() => { setHovered(false); document.body.style.cursor = 'default'; }}
-    >
-      <primitive object={clonedScene} rotation-y={Math.PI} frustumCulled={true} />
-      
-      {/* Geminin İtici Motor Işığı (Engine Glow) - Boost modunda daha büyük olur */}
-      <pointLight position={[0, 0, -1.5]} distance={5} intensity={keys.current?.shift ? 5 : 2} color="#5eead4" />
-      <mesh position={[0, 0, -1.2]}>
-        <sphereGeometry args={[keys.current?.shift ? 0.6 : 0.3, 8, 8]} />
-        <meshBasicMaterial color="#5eead4" transparent opacity={0.6} />
-      </mesh>
-      
-      {/* Hover İsim Etiketi */}
-      {hovered && !pilotMode && (
-        <Html position={[0, 2, 0]} center style={{ pointerEvents: 'none', transition: 'opacity 0.2s', zIndex: 50 }}>
-          <div style={{
-            background: 'rgba(15, 23, 42, 0.8)', padding: '4px 12px',
-            borderRadius: '16px', border: '1px solid #10b981', color: '#10b981',
-            whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 'bold', backdropFilter: 'blur(4px)'
-          }}>
-            The Odyssey (WASD İçin 'P', Işık Hızı İçin 'Shift', Lazer İçin 'Boşluk')
-          </div>
-        </Html>
-      )}
+      <group
+        ref={gemiRef}
+        {...props}
+        onClick={(e) => {
+          e.stopPropagation();
+          setPilotMode((p) => !p);
+        }}
+        onPointerOver={(e) => {
+          e.stopPropagation();
+          setHovered(true);
+          document.body.style.cursor = 'pointer';
+        }}
+        onPointerOut={() => {
+          setHovered(false);
+          document.body.style.cursor = 'default';
+        }}
+      >
+        <primitive object={clonedScene} rotation-y={Math.PI} frustumCulled={true} />
 
-      {/* Pilot Modu Açıkken Üstünde Yazan Uyarı */}
-      {pilotMode && (
-        <Html position={[0, 2.5, 0]} center style={{ pointerEvents: 'none' }}>
-          <div style={{
-            background: 'rgba(220, 38, 38, 0.8)', padding: '4px 12px',
-            borderRadius: '16px', border: '1px solid #f87171', color: 'white',
-            whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 'bold',
-            animation: 'pulse 1s infinite'
-          }}>
-            PİLOT MODU (Ateş Etmek İçin SPACE)
-          </div>
-        </Html>
-      )}
-    </group>
-    {/* Uzay boşluğuna atılan bağımsız Lazerler */}
-    {lasers.map(l => <Laser key={l.id} pos={l.pos} rot={l.rot} />)}
+        {/* İtici Motor Işığı */}
+        <mesh position={[0, 0, -1.2]}>
+          <sphereGeometry args={[0.28, 8, 8]} />
+          <meshBasicMaterial color="#38bdf8" transparent opacity={0.55} />
+        </mesh>
+
+        {hovered && !pilotMode && (
+          <Html position={[0, 2.1, 0]} center style={{ pointerEvents: 'none', zIndex: 50 }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: 'rgba(6, 10, 22, 0.86)',
+              padding: '6px 12px',
+              borderRadius: '999px',
+              border: '1px solid rgba(56, 189, 248, 0.35)',
+              color: '#e2e8f0',
+              whiteSpace: 'nowrap',
+              fontSize: '11px',
+              fontFamily: 'var(--font-mono), monospace',
+              letterSpacing: '0.08em',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
+            }}>
+              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#10b981' }} />
+              ODYSSEY // PİLOT MODU (P) · WASD · SHIFT
+            </div>
+          </Html>
+        )}
+
+        {pilotMode && (
+          <Html position={[0, 2.3, 0]} center style={{ pointerEvents: 'none', zIndex: 50 }}>
+            <div style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+              background: 'rgba(6, 10, 22, 0.88)',
+              padding: '6px 14px',
+              borderRadius: '999px',
+              border: '1px solid rgba(245, 158, 11, 0.45)',
+              color: '#fef3c7',
+              whiteSpace: 'nowrap',
+              fontSize: '11px',
+              fontFamily: 'var(--font-mono), monospace',
+              letterSpacing: '0.1em',
+              backdropFilter: 'blur(12px)',
+              boxShadow: '0 8px 24px rgba(0, 0, 0, 0.5)',
+            }}>
+              <span style={{
+                width: '7px',
+                height: '7px',
+                borderRadius: '50%',
+                background: '#f59e0b',
+                boxShadow: '0 0 8px #f59e0b',
+              }} />
+              PİLOT AKTİF · WASD / SHIFT / SPACE
+            </div>
+          </Html>
+        )}
+      </group>
+      {lasers.map((l) => (
+        <Laser key={l.id} pos={l.pos} rot={l.rot} />
+      ))}
     </>
   );
 };
-
-useGLTF.preload('/models/uzay-gemisi.glb');
 
 export default memo(UzayGemisi);

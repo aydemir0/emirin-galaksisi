@@ -1,7 +1,7 @@
 // src/components/Astronot.jsx
 "use client";
 
-import React, { useRef, useState, memo } from 'react';
+import React, { useRef, useState, useMemo, memo } from 'react';
 import { useGLTF, Ring, Html } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import * as THREE from 'three';
@@ -9,10 +9,8 @@ import * as THREE from 'three';
 const Astronot = (props) => {
   const { astronotData, onClick } = props;
   const { scene } = useGLTF('/models/astronot.glb');
-  const clonedScene = scene.clone();
+  const clonedScene = useMemo(() => scene.clone(), [scene]);
   const astronotRef = useRef();
-
-  // YENİ: Fare'nin obje üzerinde olup olmadığını takip eden state
   const [hovered, setHover] = useState(false);
 
   useFrame(({ clock }) => {
@@ -33,7 +31,6 @@ const Astronot = (props) => {
         event.stopPropagation();
         onClick(astronotData);
       }}
-      // YENİ: Fare olaylarını dinleyen handler'lar
       onPointerOver={(event) => {
         event.stopPropagation();
         setHover(true);
@@ -51,32 +48,42 @@ const Astronot = (props) => {
         frustumCulled={true}
       />
 
-      {/* --- YENİ BÖLÜM: HOLOGRAM EFEKTİ --- */}
-      {/* 'hovered' durumu true ise, yani fare üzerindeyse, bu halkayı çiz */}
       {hovered && (
         <Ring
-          position={[0.5, 0.8, 0]} // Astronotun biraz sağına ve yukarısına
-          rotation={[Math.PI / 2.5, 0, 0]} // Hafif açılı dursun
-          args={[0.6, 0.7, 64]} // İç yarıçap, dış yarıçap, segment sayısı
+          position={[0.5, 0.8, 0]}
+          rotation={[Math.PI / 2.5, 0, 0]}
+          args={[0.6, 0.68, 48]}
         >
           <meshBasicMaterial
-            color="#00ffff" // Parlak cyan rengi
+            color="#38bdf8"
             transparent
-            opacity={0.5}
-            blending={THREE.AdditiveBlending} // Işıkların üst üste binerek daha da parlamasını sağlar
+            opacity={0.35}
+            blending={THREE.AdditiveBlending}
             side={THREE.DoubleSide}
           />
         </Ring>
       )}
 
-      {/* Hover İsim Etiketi */}
       {hovered && (
-        <Html position={[0, 1.5, 0]} center style={{ pointerEvents: 'none', transition: 'opacity 0.2s', zIndex: 50 }}>
+        <Html position={[0, 1.5, 0]} center style={{ pointerEvents: 'none', zIndex: 50 }}>
           <div style={{
-            background: 'rgba(15, 23, 42, 0.8)', padding: '4px 12px',
-            borderRadius: '16px', border: '1px solid #5eead4', color: '#5eead4',
-            whiteSpace: 'nowrap', fontSize: '12px', fontWeight: 'bold', backdropFilter: 'blur(4px)'
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            background: 'rgba(6, 10, 22, 0.85)',
+            padding: '5px 12px',
+            borderRadius: '999px',
+            border: '1px solid rgba(94, 234, 212, 0.35)',
+            color: '#f8fafc',
+            whiteSpace: 'nowrap',
+            fontSize: '11px',
+            fontFamily: 'var(--font-mono), monospace',
+            letterSpacing: '0.12em',
+            textTransform: 'uppercase',
+            backdropFilter: 'blur(12px)',
+            boxShadow: '0 8px 24px rgba(0, 0, 0, 0.45)',
           }}>
+            <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: '#5eead4' }} />
             {astronotData.name}
           </div>
         </Html>
@@ -84,7 +91,5 @@ const Astronot = (props) => {
     </group>
   );
 };
-
-useGLTF.preload('/models/astronot.glb');
 
 export default memo(Astronot);
